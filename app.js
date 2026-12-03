@@ -1,0 +1,298 @@
+// RLW web app (stage 1 demo). Uses only the public Supabase key; every rule is enforced in the database or server functions.
+const C = window.RLW_CONFIG;
+const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { db: { schema: C.schema } });
+const main = document.getElementById('main');
+const who = document.getElementById('who');
+const STAFF = ['rado', 'officer', 'national', 'admin'];
+const ROLE_NAMES = { edp: 'Event Delivery Partner', rado: 'RADO', officer: 'Officer', national: 'National approver', admin: 'Admin' };
+const FISHING = ['Coarse fish', 'Non-migratory trout and coarse fish', 'Non-migratory trout'];
+const EVENT_TYPES = ['Taster session', 'Coaching course', 'Club session', 'School or youth group session', 'Festival or open day', 'Competition', 'Other'];
+const ORG_TYPES = ['Angling club', 'Coaching business', 'Charity or community group', 'Fishery', 'School or college', 'Other'];
+const DECLARATIONS = [
+  ['owner_told', 'The fishery owner will be told about the RLW and its conditions before the event.'],
+  ['register_13plus', 'Each angler aged 13 or over without a fishing licence will be registered before fishing.'],
+  ['return_14_days', 'Registrations will be returned to the Angling Trust within 14 days of the last date.'],
+  ['risk_assessment', 'A risk assessment is in place for the event.'],
+  ['safeguarding_lead', 'A named safeguarding lead will be present.'],
+  ['carry_rlw', 'The organiser will carry the RLW at the event.'],
+];
+let me = { user: null, profile: null }, ref = { regions: {}, areas: {} };
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ukDate = (iso) => iso ? new Date(iso.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const isoPlus = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toLocaleDateString('en-CA'); };
+const dateList = (dates) => [...(dates || [])].sort((a, b) => a.date_start.localeCompare(b.date_start))
+  .map((d) => d.date_start === d.date_end ? ukDate(d.date_start) : `${ukDate(d.date_start)} to ${ukDate(d.date_end)}`);
+const badge = (status) => `<span class="badge ${esc(status)}">${esc(status)}</span>`;
+const show = (html) => { main.innerHTML = html; window.scrollTo(0, 0); };
+const say = (el, text, kind = 'error') => { el.innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
+const cleanError = (e) => (e?.message || String(e)).replace(/^.*?exception:\s*/i, '');
+
+async function busy(btn, fn) {
+  const t = btn.textContent; btn.disabled = true; btn.textContent = 'Please wait…';
+  try { await fn(); } finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = t; } }
+}
+
+async function fnError(error) {
+  try { const j = await error.context.json(); return j.error || error.message; } catch { return error.message; }
+}
+
+// ---------- Sign-in with a 6-digit code ----------
+function signIn(prefill = '') {
+  who.innerHTML = '';
+  show(`<div class="card"><h2>Sign in</h2>
+    <p>Enter your email address. We will send you a 6-digit code.</p>
+    <form id="f"><label for="email">Email address</label>
+    <input id="email" type="email" autocomplete="email" required value="${esc(prefill)}">
+    <div id="m"></div><div class="actions"><button id="go">Send code</button></div></form></div>`);
+  document.getElementById('f').onsubmit = (ev) => {
+    ev.preventDefault();
+    const email = document.getElementById('email').value.trim().toLowerCase();
+    busy(document.getElementById('go'), async () => {
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (error) return say(document.getElementById('m'), error.message);
+      enterCode(email);
+    });
+  };
+}
+
+function enterCode(email) {
+  show(`<div class="card"><h2>Enter your code</h2>
+    <p>We have sent a sign-in code to <b>${esc(email)}</b>. It may take a minute; check your junk folder too.</p>
+    <form id="f"><label for="code">Sign-in code</label>
+    <input id="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" required>
+    <div id="m"></div><div class="actions"><button id="go">Sign in</button>
+    <button type="button" class="secondary" id="back">Use a different email</button></div></form></div>`);
+  document.getElementById('code').focus();
+  document.getElementById('back').onclick = () => signIn(email);
+  document.getElementById('f').onsubmit = (ev) => {
+    ev.preventDefault();
+    const token = document.getElementById('code').value.trim();
+    busy(document.getElementById('go'), async () => {
+      const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+      if (error) return say(document.getElementById('m'), 'That code did not work. Check it, or go back and ask for a new one.');
+      boot();
+    });
+  };
+}
+
+async function signOut() { await sb.auth.signOut(); me = { user: null, profile: null }; signIn(); }
+
+// ---------- Start-up ----------
+async function loadRef() {
+  const [r, a] = await Promise.all([sb.from('regions').select('code,name'), sb.from('ea_areas').select('id,name')]);
+  (r.data || []).forEach((x) => (ref.regions[x.code] = x.name));
+  (a.data || []).forEach((x) => (ref.areas[x.id] = x.name));
+}
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return signIn();
+  me.user = session.user;
+  if (!Object.keys(ref.regions).length) await loadRef();
+  const { data: profile } = await sb.from('profiles').select('*').eq('user_id', me.user.id).maybeSingle();
+  me.profile = profile;
+  who.innerHTML = `${esc(profile?.full_name || me.user.email)}${profile ? ' · ' + esc(ROLE_NAMES[profile.role] || profile.role) : ''}
+    <button class="small secondary" id="out">Sign out</button>`;
+  document.getElementById('out').onclick = signOut;
+  if (!profile) return setup();
+  if (STAFF.includes(profile.role)) return queue('todo');
+  return edpHome();
+}
+
+// ---------- EDP: first-time setup ----------
+function setup() {
+  show(`<div class="card"><h2>Set up your organisation</h2>
+    <p>You only need to do this once.</p>
+    <form id="f">
+      <label for="fn">Your full name</label><input id="fn" required autocomplete="name">
+      <label for="on">Organisation name</label><input id="on" required autocomplete="organization">
+      <label for="ot">Type of organisation</label><select id="ot"><option value="">Choose…</option>${ORG_TYPES.map((t) => `<option>${t}</option>`).join('')}</select>
+      <label for="op">Organisation postcode</label><input id="op" autocomplete="postal-code">
+      <label for="ph">Contact phone <span class="hint">(optional)</span></label><input id="ph" type="tel" autocomplete="tel">
+      <div id="m"></div><div class="actions"><button id="go">Save and continue</button></div>
+    </form></div>`);
+  document.getElementById('f').onsubmit = (ev) => {
+    ev.preventDefault();
+    const v = (id) => document.getElementById(id).value;
+    busy(document.getElementById('go'), async () => {
+      const { error } = await sb.rpc('start_edp', { p_full_name: v('fn'), p_org_name: v('on'), p_org_type: v('ot'), p_postcode: v('op'), p_phone: v('ph') });
+      if (error) return say(document.getElementById('m'), cleanError(error));
+      boot();
+    });
+  };
+}
+
+// ---------- EDP: my applications ----------
+async function edpHome(note = '') {
+  show('<p>Loading…</p>');
+  const { data, error } = await sb.from('applications')
+    .select('id,event_name,venue_name,status,urgent,rlw_number,pdf_path,verify_token,submitted_at,decline_reason,application_dates(date_start,date_end)')
+    .order('submitted_at', { ascending: false });
+  const items = (data || []).map((a) => `<div class="list-item"><div class="top"><b>${esc(a.event_name)}</b>${badge(a.status)}</div>
+      <div class="sub">${esc(a.venue_name)} · ${dateList(a.application_dates).map(esc).join('; ')}</div>
+      ${a.rlw_number ? `<div><b>${esc(a.rlw_number)}</b></div>` : ''}
+      ${a.status === 'declined' && a.decline_reason ? `<div class="sub">Reason: ${esc(a.decline_reason)}</div>` : ''}
+      ${a.status === 'issued' ? `<div class="actions"><button class="small" data-pdf="${esc(a.pdf_path)}">Download certificate</button>
+        <a class="btn small secondary" target="_blank" rel="noopener" href="check.html?n=${encodeURIComponent(a.rlw_number)}&t=${encodeURIComponent(a.verify_token)}">Check page</a></div>` : ''}
+    </div>`).join('');
+  show(`${note ? `<div class="msg ok">${esc(note)}</div>` : ''}
+    <div class="actions" style="margin:0 0 14px"><button id="new">Apply for a waiver</button></div>
+    <h2>Your applications</h2>${error ? `<div class="msg error">${esc(error.message)}</div>` : ''}
+    ${items || '<div class="card">You have not applied for a waiver yet.</div>'}`);
+  document.getElementById('new').onclick = applyForm;
+  main.querySelectorAll('[data-pdf]').forEach((b) => (b.onclick = () => downloadPdf(b.dataset.pdf, b)));
+}
+
+async function downloadPdf(path, btn) {
+  busy(btn, async () => {
+    const { data, error } = await sb.storage.from('certificates').createSignedUrl(path, 300);
+    if (error) return alertBox(btn, 'The certificate is not available: ' + error.message);
+    window.open(data.signedUrl, '_blank', 'noopener');
+  });
+}
+function alertBox(near, text) { const d = document.createElement('div'); d.className = 'msg error'; d.textContent = text; near.closest('.list-item, .card')?.append(d); }
+
+// ---------- EDP: application form ----------
+function dateRow(i) {
+  const min = isoPlus(1);
+  return `<div class="date-row" data-row="${i}"><div><label>Start date</label><input type="date" class="ds" min="${min}" required></div>
+    <div><label>End date <span class="hint">(if more than one day)</span></label><input type="date" class="de" min="${min}"></div>
+    <button type="button" class="small secondary rm" aria-label="Remove this date">Remove</button></div>`;
+}
+
+function applyForm() {
+  show(`<form id="f"><div class="card"><h2>Apply for a rod licence event waiver</h2>
+    <p class="hint">One waiver covers one venue, with up to 30 dates. The first date must be at least 1 day away.</p>
+    <h3>Venue</h3>
+    <label for="vn">Fishery name</label><input id="vn" required>
+    <label for="va">Fishery address</label><input id="va" required>
+    <label for="vp">Venue postcode</label><input id="vp" required autocomplete="off" style="max-width:200px">
+    <div class="row"><div><label for="gr">OS grid reference <span class="hint">(optional)</span></label><input id="gr"></div>
+      <div><label for="w3">what3words <span class="hint">(optional)</span></label><input id="w3"></div></div>
+    <h3>Event</h3>
+    <label for="en">Event name</label><input id="en" required>
+    <label for="et">Event type</label><select id="et"><option value="">Choose…</option>${EVENT_TYPES.map((t) => `<option>${t}</option>`).join('')}</select>
+    <label for="ft">Type of fishing</label><select id="ft" required><option value="">Choose…</option>${FISHING.map((t) => `<option>${t}</option>`).join('')}</select>
+    <p class="hint">Salmon and sea trout are not covered.</p>
+    <label>Event dates</label><div id="dates">${dateRow(0)}</div>
+    <button type="button" class="small secondary" id="add">Add another date</button>
+    <div class="row"><div><label for="a13">Expected anglers aged 13 and over</label><input id="a13" type="number" min="0" inputmode="numeric"></div>
+      <div><label for="au">Expected under 13s</label><input id="au" type="number" min="0" inputmode="numeric"></div></div>
+    <h3>Declarations</h3><div class="checks">${DECLARATIONS.map(([k, t]) => `<label><input type="checkbox" data-decl="${k}" required> <span>${t}</span></label>`).join('')}</div>
+    <div id="m"></div>
+    <div class="actions"><button id="go">Submit application</button><button type="button" class="secondary" id="cancel">Cancel</button></div>
+    </div></form>`);
+  let n = 1;
+  const datesEl = document.getElementById('dates');
+  document.getElementById('add').onclick = () => {
+    if (datesEl.children.length >= 30) return;
+    datesEl.insertAdjacentHTML('beforeend', dateRow(n++));
+  };
+  datesEl.onclick = (ev) => { if (ev.target.classList.contains('rm') && datesEl.children.length > 1) ev.target.closest('.date-row').remove(); };
+  document.getElementById('cancel').onclick = () => edpHome();
+  document.getElementById('f').onsubmit = (ev) => {
+    ev.preventDefault();
+    const v = (id) => document.getElementById(id).value.trim();
+    const p = {
+      venue_name: v('vn'), venue_address: v('va'), venue_postcode: v('vp'), grid_ref: v('gr'), what3words: v('w3'),
+      event_name: v('en'), event_type: v('et'), fishing_type: v('ft'), expected_13plus: v('a13'), expected_under13: v('au'),
+      dates: [...datesEl.querySelectorAll('.date-row')].map((r) => ({ start: r.querySelector('.ds').value, end: r.querySelector('.de').value })).filter((d) => d.start),
+      declarations: Object.fromEntries([...main.querySelectorAll('[data-decl]')].map((c) => [c.dataset.decl, c.checked])),
+    };
+    busy(document.getElementById('go'), async () => {
+      const { error } = await sb.rpc('submit_application', { p });
+      if (error) return say(document.getElementById('m'), cleanError(error));
+      edpHome('Thank you. Your application has been sent to your Regional Angling Development Officer.');
+    });
+  };
+}
+
+// ---------- Approvers: queue ----------
+async function queue(tab = 'todo', note = '') {
+  show('<p>Loading…</p>');
+  let q = sb.from('applications')
+    .select('id,event_name,venue_name,status,urgent,rlw_number,region_code,submitted_at,organisations(name),application_dates(date_start,date_end)')
+    .order('urgent', { ascending: false }).order('submitted_at', { ascending: true });
+  if (tab === 'todo') q = q.in('status', ['submitted', 'query']);
+  if (tab === 'issued') q = q.in('status', ['issued', 'revoked']);
+  const { data, error } = await q;
+  const items = (data || []).map((a) => `<button class="list-item" data-id="${a.id}">
+      <div class="top"><b>${esc(a.event_name)}</b><span>${a.urgent && ['submitted', 'query'].includes(a.status) ? '<span class="badge urgent">Urgent</span> ' : ''}${badge(a.status)}</span></div>
+      <div class="sub">${esc(a.organisations?.name)} · ${esc(a.venue_name)} · ${esc(ref.regions[a.region_code] || a.region_code)}</div>
+      <div class="sub">${dateList(a.application_dates).map(esc).join('; ')}${a.rlw_number ? ` · <b>${esc(a.rlw_number)}</b>` : ''}</div></button>`).join('');
+  show(`${note ? `<div class="msg ok">${esc(note)}</div>` : ''}<h2>Applications</h2>
+    <div class="tabs">${[['todo', 'To decide'], ['issued', 'Issued'], ['all', 'All']].map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>
+    ${error ? `<div class="msg error">${esc(error.message)}</div>` : ''}${items || '<div class="card">Nothing here.</div>'}`);
+  main.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => queue(b.dataset.tab)));
+  main.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => detail(+b.dataset.id, tab)));
+}
+
+// ---------- Approvers: one application ----------
+async function detail(id, backTab) {
+  show('<p>Loading…</p>');
+  const { data: a, error } = await sb.from('applications')
+    .select('*, organisations(name,org_type), application_dates(date_start,date_end)').eq('id', id).maybeSingle();
+  if (error || !a) return show(`<div class="msg error">${esc(error?.message || 'Not found')}</div>`);
+  const open = ['submitted', 'query'].includes(a.status);
+  const canRevoke = a.status === 'issued' && me.profile.role !== 'rado';
+  const d = a.declarations || {};
+  show(`<div class="actions" style="margin:0 0 12px"><button class="small secondary" id="back">Back to the list</button></div>
+    <div class="card"><div class="top" style="display:flex;justify-content:space-between;gap:8px"><h2>${esc(a.event_name)}</h2><div>${a.urgent && open ? '<span class="badge urgent">Urgent</span> ' : ''}${badge(a.status)}</div></div>
+    ${a.rlw_number ? `<p class="big-number">${esc(a.rlw_number)}</p>` : ''}
+    <dl class="facts">
+      <dt>Organisation</dt><dd>${esc(a.organisations?.name)}${a.organisations?.org_type ? ` (${esc(a.organisations.org_type)})` : ''}</dd>
+      <dt>Fishery</dt><dd>${esc(a.venue_name)}<br>${esc(a.venue_address)}, ${esc(a.venue_postcode)}${a.grid_ref ? `<br>NGR ${esc(a.grid_ref)}` : ''}${a.what3words ? `<br>what3words ${esc(a.what3words)}` : ''}</dd>
+      <dt>Region</dt><dd>${esc(ref.regions[a.region_code] || a.region_code)}</dd>
+      <dt>EA Area</dt><dd>${esc(ref.areas[a.ea_area_id] || '')}</dd>
+      <dt>Type of fishing</dt><dd>${esc(a.fishing_type)}</dd>
+      <dt>Event type</dt><dd>${esc(a.event_type || 'Not given')}</dd>
+      <dt>Dates</dt><dd>${dateList(a.application_dates).map(esc).join('<br>')}</dd>
+      <dt>Expected anglers</dt><dd>${a.expected_13plus ?? '?'} aged 13 and over; ${a.expected_under13 ?? '?'} under 13</dd>
+      <dt>Submitted</dt><dd>${ukDate(a.submitted_at)}</dd>
+      ${a.decline_reason ? `<dt>Decline reason</dt><dd>${esc(a.decline_reason)}</dd>` : ''}
+      ${a.revoke_reason ? `<dt>Revoke reason</dt><dd>${esc(a.revoke_reason)}</dd>` : ''}
+    </dl>
+    <h3>Declarations</h3><ul>${DECLARATIONS.map(([k, t]) => `<li>${d[k] ? '✔' : '✘'} ${esc(t)}</li>`).join('')}</ul>
+    <div id="m"></div>
+    ${open ? `<div class="actions"><button id="approve">Approve and issue</button><button class="danger" id="decline">Decline</button></div>` : ''}
+    ${a.status === 'issued' ? `<div class="actions"><button class="secondary" id="pdf">Download certificate</button>
+      <a class="btn secondary" target="_blank" rel="noopener" href="check.html?n=${encodeURIComponent(a.rlw_number)}&t=${encodeURIComponent(a.verify_token)}">Open check page</a>
+      ${canRevoke ? '<button class="danger" id="revoke">Revoke</button>' : ''}</div>` : ''}
+    <div id="reasonBox"></div></div>`);
+  const m = document.getElementById('m');
+  document.getElementById('back').onclick = () => queue(backTab);
+  const call = async (action, reason) => {
+    const { data, error } = await sb.functions.invoke('decide', { body: { action, application_id: id, reason } });
+    if (error) { say(m, await fnError(error)); return null; }
+    return data;
+  };
+  const askReason = (label, action, btnText) => {
+    document.getElementById('reasonBox').innerHTML = `<label for="reason">${label}</label><textarea id="reason" rows="3"></textarea>
+      <div class="actions"><button class="danger" id="confirm">${btnText}</button></div>`;
+    document.getElementById('reason').focus();
+    const c = document.getElementById('confirm');
+    c.onclick = () => busy(c, async () => {
+      const r = document.getElementById('reason').value.trim();
+      if (!r) return say(m, 'Please give a reason.');
+      const res = await call(action, r);
+      if (res) queue(backTab, action === 'decline' ? 'Application declined and the EDP has been told.' : `${a.rlw_number} revoked and everyone has been told.`);
+    });
+  };
+  if (open) {
+    const ap = document.getElementById('approve');
+    ap.onclick = () => busy(ap, async () => {
+      const res = await call('approve');
+      if (res) queue('issued', `Issued ${res.rlw_number}. The certificate has been emailed.`);
+    });
+    document.getElementById('decline').onclick = () => askReason('Reason for declining (the EDP will see this)', 'decline', 'Confirm decline');
+  }
+  if (a.status === 'issued') {
+    const pb = document.getElementById('pdf');
+    pb.onclick = () => downloadPdf(a.pdf_path, pb);
+    if (canRevoke) document.getElementById('revoke').onclick = () => askReason('Reason for revoking (everyone will see this)', 'revoke', 'Confirm revoke');
+  }
+}
+
+sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_OUT') signIn(); });
+boot();

@@ -1,0 +1,44 @@
+:root { --navy:#12355b; --teal:#0b7a75; --ink:#1a1a1f; --muted:#5b6170; --line:#d9dde3; --bg:#f5f7f9;
+  --ok:#1b7f3b; --ok-bg:#e6f4ea; --warn:#9a5b00; --warn-bg:#fff4e0; --bad:#b3261e; --bad-bg:#fde8e7; }
+* { box-sizing:border-box }
+body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif; color:var(--ink); background:var(--bg) }
+header { background:var(--navy); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px }
+header h1 { font-size:17px; margin:0; font-weight:600 }
+header .who { font-size:13px; opacity:.9; text-align:right }
+header button { margin-left:8px }
+main { max-width:760px; margin:0 auto; padding:16px }
+.card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin:0 0 14px }
+h2 { font-size:21px; margin:4px 0 12px } h3 { font-size:17px; margin:18px 0 8px }
+label { display:block; font-weight:600; margin:12px 0 4px; font-size:15px }
+.hint { font-weight:400; color:var(--muted); font-size:13px }
+input, select, textarea { width:100%; font:inherit; padding:10px 12px; border:1px solid #b9c0ca; border-radius:8px; background:#fff }
+input:focus, select:focus, textarea:focus, button:focus { outline:3px solid #ffbf47; outline-offset:1px }
+.code-input { font-size:26px; letter-spacing:8px; text-align:center; max-width:240px }
+button, .btn { font:inherit; font-weight:600; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; background:var(--teal); color:#fff; text-decoration:none; display:inline-block }
+button.secondary, .btn.secondary { background:#fff; color:var(--navy); border:1px solid var(--navy) }
+button.danger { background:var(--bad) }
+button.small { padding:6px 10px; font-size:14px }
+button:disabled { opacity:.55; cursor:wait }
+.row { display:flex; gap:10px; flex-wrap:wrap } .row > * { flex:1 1 160px }
+.actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px }
+.msg { padding:10px 12px; border-radius:8px; margin:10px 0; font-size:15px }
+.msg.error { background:var(--bad-bg); color:var(--bad) } .msg.ok { background:var(--ok-bg); color:var(--ok) }
+.badge { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; background:#e8ebf0; color:#333; text-transform:uppercase; letter-spacing:.3px }
+.badge.submitted, .badge.query { background:var(--warn-bg); color:var(--warn) }
+.badge.issued { background:var(--ok-bg); color:var(--ok) }
+.badge.declined, .badge.revoked { background:var(--bad-bg); color:var(--bad) }
+.badge.urgent { background:var(--bad); color:#fff }
+.list-item { display:block; width:100%; text-align:left; background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:0 0 10px; font-weight:400 }
+.list-item:hover { border-color:var(--teal) }
+.list-item .top { display:flex; justify-content:space-between; gap:8px; align-items:baseline }
+.list-item .sub { color:var(--muted); font-size:14px }
+.tabs { display:flex; gap:6px; margin:0 0 12px; flex-wrap:wrap }
+.tabs button { background:#fff; color:var(--navy); border:1px solid var(--line) } .tabs button.on { background:var(--navy); color:#fff }
+dl.facts { display:grid; grid-template-columns:minmax(120px,38%) 1fr; gap:6px 12px; margin:0 }
+dl.facts dt { color:var(--muted); font-size:14px } dl.facts dd { margin:0 }
+.checks label { font-weight:400; display:flex; gap:10px; align-items:flex-start; margin:8px 0 }
+.checks input { width:22px; height:22px; flex:0 0 22px; margin-top:1px }
+.date-row { display:flex; gap:8px; align-items:flex-end; margin-bottom:8px } .date-row > div { flex:1 }
+.date-row label { font-weight:400; font-size:13px; margin:0 0 2px }
+.big-number { font-size:26px; font-weight:700; color:var(--ok); letter-spacing:.5px }
+footer { text-align:center; color:var(--muted); font-size:12px; padding:20px }

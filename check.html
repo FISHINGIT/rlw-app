@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Check a rod licence event waiver | Angling Trust</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .status { font-size:30px; font-weight:800; padding:18px; border-radius:10px; text-align:center; margin:0 0 14px }
+    .status.Valid { background:var(--ok-bg); color:var(--ok); border:2px solid var(--ok) }
+    .status.Revoked, .status.Not { background:var(--bad-bg); color:var(--bad); border:2px solid var(--bad) }
+    .status.Expired { background:#eceef1; color:#444; border:2px solid #888 }
+  </style>
+</head>
+<body>
+  <header><h1>Check a rod licence event waiver</h1></header>
+  <main id="main"><p>Checking…</p></main>
+  <footer>Angling Trust, on behalf of the Environment Agency. Demonstration system: made-up data only.</footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script>
+    const C = window.RLW_CONFIG;
+    const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { db: { schema: C.schema } });
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const ukDate = (iso) => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const main = document.getElementById('main');
+    const notFound = (n) => `<div class="status Not">Not found</div><div class="card"><p>No valid waiver matches ${n ? '<b>' + esc(n) + '</b>' : 'this link'}.
+      Please scan the QR code on the certificate again. If it still does not work, the person fishing should be treated as needing a rod licence.</p></div>`;
+    (async () => {
+      const p = new URLSearchParams(location.search);
+      const n = (p.get('n') || '').trim().toUpperCase(), t = (p.get('t') || '').trim();
+      if (!n || !t) { main.innerHTML = `<div class="card"><p>Scan the QR code on the waiver certificate to check it.</p></div>`; return; }
+      const { data, error } = await sb.rpc('verify', { p_number: n, p_token: t });
+      const r = data && data[0];
+      if (error || !r) { main.innerHTML = notFound(n); return; }
+      const cls = r.status.split(' ')[0];
+      const meaning = { Valid: 'This waiver is valid for the dates shown. Registered attendees aged 13 or over may fish without a rod licence at this event.',
+        Revoked: 'This waiver has been cancelled and is no longer valid.',
+        Expired: 'The last date on this waiver has passed. It is no longer valid.' }[r.status] || 'This waiver is not valid.';
+      main.innerHTML = `<div class="status ${esc(cls)}">${esc(r.status)}</div>
+        <div class="card"><p>${meaning}</p><dl class="facts">
+        <dt>RLW number</dt><dd><b>${esc(r.rlw_number)}</b></dd>
+        <dt>Fishery</dt><dd>${esc(r.venue_name)}</dd>
+        <dt>Event organiser</dt><dd>${esc(r.organisation)}</dd>
+        <dt>Type of fishing</dt><dd>${esc(r.fishing_type)}</dd>
+        <dt>Dates</dt><dd>${r.first_date === r.last_date ? ukDate(r.first_date) : ukDate(r.first_date) + ' to ' + ukDate(r.last_date)}</dd>
+        </dl><p class="hint">Checked ${new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.</p></div>`;
+    })();
+  </script>
+</body>
+</html>
