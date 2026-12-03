@@ -16,7 +16,7 @@
 <body>
   <header><h1>Check a rod licence event waiver</h1></header>
   <main id="main"><p>Checking…</p></main>
-  <footer>Angling Trust, on behalf of the Environment Agency. Demonstration system: made-up data only.</footer>
+  <footer>Angling Trust, on behalf of the Environment Agency. Demonstration system: test data only.</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script>
@@ -40,7 +40,7 @@
         Expired: 'The last date on this waiver has passed. It is no longer valid.' }[r.status] || 'This waiver is not valid.';
       main.innerHTML = `<div class="status ${esc(cls)}">${esc(r.status)}</div>
         <div class="card"><p>${meaning}</p><dl class="facts">
-        <dt>RLW number</dt><dd><b>${esc(r.rlw_number)}</b></dd>
+        <dt>Waiver number</dt><dd><b>${esc(r.rlw_number)}</b></dd>
         <dt>Fishery</dt><dd>${esc(r.venue_name)}</dd>
         <dt>Event organiser</dt><dd>${esc(r.organisation)}</dd>
         <dt>Type of fishing</dt><dd>${esc(r.fishing_type)}</dd>
