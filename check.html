@@ -38,14 +38,42 @@
       const meaning = { Valid: 'This waiver is valid for the dates shown. Registered attendees aged 13 or over may fish without a rod licence at this event.',
         Revoked: 'This waiver has been cancelled and is no longer valid.',
         Expired: 'The last date on this waiver has passed. It is no longer valid.' }[r.status] || 'This waiver is not valid.';
+      const revoked = r.revoked_at ? new Date(r.revoked_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
       main.innerHTML = `<div class="status ${esc(cls)}">${esc(r.status)}</div>
         <div class="card"><p>${meaning}</p><dl class="facts">
         <dt>Waiver number</dt><dd><b>${esc(r.rlw_number)}</b></dd>
+        ${r.status === 'Revoked' && revoked ? `<dt>Revoked on</dt><dd><b>${esc(revoked)}</b></dd>` : ''}
         <dt>Fishery</dt><dd>${esc(r.venue_name)}</dd>
+        <dt>Venue postcode</dt><dd>${esc(r.venue_postcode)}</dd>
         <dt>Event organiser</dt><dd>${esc(r.organisation)}</dd>
         <dt>Type of fishing</dt><dd>${esc(r.fishing_type)}</dd>
         <dt>Dates</dt><dd>${r.first_date === r.last_date ? ukDate(r.first_date) : ukDate(r.first_date) + ' to ' + ukDate(r.last_date)}</dd>
-        </dl><p class="hint">Checked ${new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.</p></div>`;
+        <dt>Issued by</dt><dd>Angling Trust${r.region_name ? ', ' + esc(r.region_name) : ''}</dd>
+        </dl><p class="hint">Checked ${new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.</p>
+        <div class="actions"><button class="secondary" id="ct">Contact the issuing officer</button></div><div id="cbox"></div></div>`;
+      document.getElementById('ct').onclick = () => {
+        document.getElementById('ct').hidden = true;
+        document.getElementById('cbox').innerHTML = `<h3>Contact the issuing officer</h3>
+          <p class="hint">Your message goes to the Angling Trust officer who issued this waiver, and they will reply to your email. Their own address is not shown. We do not keep a copy of your message.</p>
+          <form id="cf"><label for="cn">Your name</label><input id="cn" required autocomplete="name">
+          <label for="ce">Your email address</label><input id="ce" type="email" required autocomplete="email">
+          <label for="cr">You are</label><select id="cr">${['Environment Agency officer', 'Fishery owner or manager', 'Event organiser', 'Other'].map((x) => `<option>${x}</option>`).join('')}</select>
+          <label for="cm">Message</label><textarea id="cm" rows="4" maxlength="2000" required></textarea>
+          <div id="cmsg"></div><div class="actions"><button id="cs">Send message</button></div></form>`;
+        document.getElementById('cf').onsubmit = async (ev) => {
+          ev.preventDefault();
+          const b = document.getElementById('cs'), box = document.getElementById('cmsg');
+          b.disabled = true; b.textContent = 'Sending…';
+          const { error } = await sb.functions.invoke('contact', { body: { number: n, token: t,
+            name: document.getElementById('cn').value, email: document.getElementById('ce').value,
+            role: document.getElementById('cr').value, message: document.getElementById('cm').value } });
+          if (error) {
+            let m = error.message; try { m = (await error.context.json()).error || m; } catch {}
+            box.innerHTML = `<div class="msg error">${esc(m)}</div>`; b.disabled = false; b.textContent = 'Send message'; return;
+          }
+          document.getElementById('cbox').innerHTML = '<div class="msg ok">Thank you. Your message has been sent to the issuing officer, who will reply to your email.</div>';
+        };
+      };
     })();
   </script>
 </body>
