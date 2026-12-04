@@ -251,8 +251,9 @@ function review(p) {
   document.getElementById('edit').onclick = () => { box.innerHTML = ''; form.hidden = false; window.scrollTo(0, 0); };
   const send = document.getElementById('send');
   send.onclick = () => busy(send, async () => {
-    const { error } = await sb.rpc('submit_application', { p });
+    const { data: newId, error } = await sb.rpc('submit_application', { p });
     if (error) return say(document.getElementById('m2'), cleanError(error) + ' Use "Go back and edit" to change it.');
+    await sb.functions.invoke('notify', { body: { application_id: newId } }).catch(() => null); // emails; never blocks the EDP
     edpHome('Thank you. Your application has been sent to your Regional Angling Development Officer. We expect your waiver to be processed within 5 working days.');
   });
 }
