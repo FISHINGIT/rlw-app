@@ -36,6 +36,13 @@ const ukDate = (iso) => iso ? new Date(iso.slice(0, 10) + 'T12:00:00Z').toLocale
 const isoPlus = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toLocaleDateString('en-CA'); };
 const dateList = (dates) => [...(dates || [])].sort((a, b) => a.date_start.localeCompare(b.date_start))
   .map((d) => d.date_start === d.date_end ? ukDate(d.date_start) : `${ukDate(d.date_start)} to ${ukDate(d.date_end)}`);
+const dayCount = (dates) => (dates || []).reduce((n, d) => n + Math.round((new Date(d.date_end) - new Date(d.date_start)) / 86400000) + 1, 0);
+function anglersText(a13, au, dates) {
+  const days = dayCount(dates), x = +a13 || 0, y = +au || 0;
+  if (a13 === '' && au === '' || a13 == null && au == null) return 'Not given';
+  const per = `About ${x} aged 13 and over and ${y} under 13 on a typical day`;
+  return days > 1 ? `${per}; roughly ${x * days} and ${y * days} in total across ${days} days` : per;
+}
 const badge = (status) => `<span class="badge ${esc(status)}">${esc(status)}</span>`;
 const show = (html) => { main.innerHTML = html; window.scrollTo(0, 0); };
 const say = (el, text, kind = 'error') => { el.innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; };
@@ -194,8 +201,9 @@ function applyForm() {
     <div class="checks">${FISHING.map(([v, t, h], i) => `<label><input type="radio" name="ft" value="${v}" ${i === 0 ? 'required' : ''}> <span><b>${t}</b><br><span class="hint">${h}</span></span></label>`).join('')}</div>
     <label>Event dates</label><div id="dates">${dateRow(0)}</div>
     <button type="button" class="small secondary" id="add">Add another event date</button>
-    <div class="row"><div><label for="a13">Expected anglers aged 13 and over</label><input id="a13" type="number" min="0" inputmode="numeric"></div>
-      <div><label for="au">Expected under 13s</label><input id="au" type="number" min="0" inputmode="numeric"></div></div>
+    <p class="hint" style="margin-bottom:0">If you have more than one date, give the numbers for a typical day. We will work out the total.</p>
+    <div class="row"><div><label for="a13">Expected anglers aged 13 and over, on a typical day</label><input id="a13" type="number" min="0" inputmode="numeric"></div>
+      <div><label for="au">Expected under 13s, on a typical day</label><input id="au" type="number" min="0" inputmode="numeric"></div></div>
     <h3>Declarations</h3><div class="checks">${DECLARATIONS.map(([k, t]) => `<label><input type="checkbox" data-decl="${k}" required> <span>${t}</span></label>`).join('')}</div>
     <div id="m"></div>
     <div class="actions"><button id="go">Review application</button><button type="button" class="secondary" id="cancel">Cancel</button></div>
@@ -243,7 +251,7 @@ function review(p) {
       <dt>Event</dt><dd>${esc(p.event_name)}${p.event_type ? ` (${esc(p.event_type)})` : ''}</dd>
       <dt>Type of fishing</dt><dd>${esc(fishingLabel(p.fishing_type))}</dd>
       <dt>Event dates</dt><dd>${dl.map(esc).join('<br>')}</dd>
-      <dt>Expected anglers</dt><dd>${esc(p.expected_13plus || '?')} aged 13 and over; ${esc(p.expected_under13 || '?')} under 13</dd>
+      <dt>Expected anglers</dt><dd>${esc(anglersText(p.expected_13plus, p.expected_under13, p.dates.map((d) => ({ date_start: d.start, date_end: d.end || d.start }))))}</dd>
       <dt>Declarations</dt><dd>${yes ? 'All six confirmed' : 'Not all confirmed'}</dd>
     </dl><div id="m2"></div>
     <div class="actions"><button id="send">Submit application</button><button type="button" class="secondary" id="edit">Go back and edit</button></div></div>`;
@@ -298,7 +306,7 @@ async function detail(id, backTab) {
       <dt>Type of fishing</dt><dd>${esc(fishingLabel(a.fishing_type))}</dd>
       <dt>Event type</dt><dd>${esc(a.event_type || 'Not given')}</dd>
       <dt>Dates</dt><dd>${dateList(a.application_dates).map(esc).join('<br>')}</dd>
-      <dt>Expected anglers</dt><dd>${a.expected_13plus ?? '?'} aged 13 and over; ${a.expected_under13 ?? '?'} under 13</dd>
+      <dt>Expected anglers</dt><dd>${esc(anglersText(a.expected_13plus, a.expected_under13, a.application_dates))}</dd>
       <dt>Submitted</dt><dd>${ukDate(a.submitted_at)}</dd>
       ${a.decline_reason ? `<dt>Decline reason</dt><dd>${esc(a.decline_reason)}</dd>` : ''}
       ${a.revoke_reason ? `<dt>Revoke reason</dt><dd>${esc(a.revoke_reason)}</dd>` : ''}
