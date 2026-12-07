@@ -194,7 +194,7 @@ function applyForm() {
         <button type="button" class="small secondary" id="findgr" style="margin-top:6px">Fill from postcode</button>
         <div class="hint">Approximate: the centre of the postcode.</div></div>
       <div><label for="w3">what3words <span class="hint">(optional)</span></label><input id="w3" placeholder="e.g. filled.count.soap">
-        <button type="button" class="small secondary" id="w3map" style="margin-top:6px;white-space:nowrap">Find on the what3words map</button>
+        <a class="btn small secondary" id="w3map" style="margin-top:6px;white-space:nowrap" href="https://what3words.com/" target="_blank" rel="noopener">Find on the what3words map</a>
         <div class="hint" id="w3hint"></div></div></div>
     <div id="gm"></div>
     <h3>Event</h3>
@@ -219,22 +219,31 @@ function applyForm() {
   };
   datesEl.onclick = (ev) => { if (ev.target.classList.contains('rm') && datesEl.children.length > 1) ev.target.closest('.date-row').remove(); };
   document.getElementById('cancel').onclick = () => edpHome();
-  document.getElementById('w3map').onclick = async () => {
-    const pc = document.getElementById('vp').value.trim().toUpperCase(), h = document.getElementById('w3hint');
-    const w = window.open('', '_blank'); if (w) w.opener = null;
-    const go = (url) => { if (w) w.location.href = url; else window.open(url, '_blank', 'noopener'); };
-    if (!pc) { h.textContent = 'Tip: enter the venue postcode first and the map will open there.'; return go('https://what3words.com/'); }
+  // what3words: look the postcode up as it is typed, so the link already points at the venue when tapped
+  const w3a = document.getElementById('w3map'), vp = document.getElementById('vp'), w3h = document.getElementById('w3hint');
+  let w3pc = '';
+  const w3look = async () => {
+    const pc = vp.value.trim().toUpperCase();
+    if (pc === w3pc) return;
+    w3pc = pc; w3a.href = 'https://what3words.com/'; w3a.dataset.ok = '';
+    if (pc.replace(/\s/g, '').length < 5) return;
     try {
       const r = await fetch('https://api.postcodes.io/postcodes/' + encodeURIComponent(pc));
       const j = await r.json();
-      if (!r.ok || !j.result) throw new Error('not found');
-      go(`https://what3words.com/${j.result.latitude},${j.result.longitude}`);
-      h.textContent = `Opened at the centre of ${pc}. Move to the exact spot, then copy the 3 words into the box.`;
-    } catch {
-      go('https://what3words.com/');
-      h.textContent = `We could not find ${pc}, so the map opened at its default. Search for the venue there.`;
-    }
+      if (r.ok && j.result && pc === w3pc) { w3a.href = `https://what3words.com/${j.result.latitude},${j.result.longitude}`; w3a.dataset.ok = '1'; }
+    } catch { /* link stays on the default map; the postcode is still copied */ }
   };
+  vp.addEventListener('input', () => { clearTimeout(vp._t); vp._t = setTimeout(w3look, 600); });
+  vp.addEventListener('change', w3look);
+  w3a.onclick = () => {
+    const pc = vp.value.trim().toUpperCase();
+    if (!pc) { w3h.textContent = 'Tip: enter the venue postcode first and the map will open there.'; return; }
+    navigator.clipboard?.writeText(pc).catch(() => {});
+    w3h.textContent = w3a.dataset.ok
+      ? `Map opened near ${pc} (postcode also copied). Move to the exact spot, then copy the 3 words into the box.`
+      : `Postcode ${pc} copied: paste it into the what3words search box.`;
+  };
+
   document.getElementById('findgr').onclick = async () => {
     const gm = document.getElementById('gm'), pc = document.getElementById('vp').value.trim();
     if (!pc) return say(gm, 'Enter the venue postcode first.');
