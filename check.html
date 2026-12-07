@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Check a rod licence event waiver | Angling Trust</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <style>
     .status { font-size:30px; font-weight:800; padding:18px; border-radius:10px; text-align:center; margin:0 0 14px }
     .status.Valid { background:var(--ok-bg); color:var(--ok); border:2px solid var(--ok) }
@@ -61,7 +61,7 @@
           <p class="hint">Your message goes to the Angling Trust officer who issued this waiver, and they will reply to your email. Their own address is not shown. We do not keep a copy of your message.</p>
           <form id="cf"><label for="cn">Your name</label><input id="cn" required autocomplete="name">
           <label for="ce">Your email address</label><input id="ce" type="email" required autocomplete="email">
-          <label for="cr">You are</label><select id="cr">${['Environment Agency officer', 'Fishery owner or manager', 'Event organiser', 'Other'].map((x) => `<option>${x}</option>`).join('')}</select>
+          <label for="cr">You are</label><select id="cr">${['Event organiser', 'Environment Agency officer', 'Fishery owner or manager', 'Other'].map((x) => `<option>${x}</option>`).join('')}</select>
           <label for="cm">Message</label><textarea id="cm" rows="4" maxlength="2000" required></textarea>
           <div id="cmsg"></div><div class="actions"><button id="cs">Send message</button></div></form>`;
         document.getElementById('cf').onsubmit = async (ev) => {

@@ -11,7 +11,7 @@ const FISHING = [
   ['Non-migratory trout and coarse fish', 'Both: coarse fish and non-migratory trout', 'Use this if the event includes both'],
 ];
 const fishingLabel = (v) => (FISHING.find((f) => f[0] === v) || [v, v])[1];
-const EVENT_TYPES = ['Taster session', 'Coaching course', 'Club session', 'School or youth group session', 'Festival or open day', 'Competition', 'Other'];
+const EVENT_TYPES = ['Taster session', 'Club session', 'School or youth group session', 'Festival or open day', 'Competition', 'Health and Wellbeing session', 'Coaching course', 'Other'];
 const ORG_TYPES = ['Angling club', 'Coaching business', 'Charity or community group', 'Fishery', 'School or college', 'Other'];
 const DECLARATIONS = [
   ['owner_told', 'The fishery owner or manager has agreed to the event and will be provided with a copy of the rod fishing licence waiver and its conditions.'],
@@ -176,13 +176,15 @@ function alertBox(near, text) { const d = document.createElement('div'); d.class
 // ---------- EDP: application form ----------
 function dateRow(i) {
   const min = isoPlus(1);
-  return `<div class="date-row" data-row="${i}"><div><label>Start date</label><input type="date" class="ds" min="${min}" required></div>
-    <div><label>End date <span class="hint">(if more than one day)</span></label><input type="date" class="de" min="${min}"></div>
+  return `<div class="date-row" data-row="${i}"><div><label for="ds${i}">Start date</label><input type="date" class="ds" id="ds${i}" min="${min}" required></div>
+    <div><label for="de${i}">End date <span class="hint">(if more than one day)</span></label><input type="date" class="de" id="de${i}" min="${min}"></div>
     <button type="button" class="small secondary rm" aria-label="Remove this date">Remove</button></div>`;
 }
 
 function applyForm() {
   show(`<form id="f"><div class="card"><h2>Apply for a rod licence event waiver</h2>
+    <div class="msg info"><b>Can you use Event Marketplace?</b> Event Marketplace is the Angling Trust's preferred way to list and run fishing events, and it covers the rod licence waiver for you. Please only use this form if your event cannot go on Event Marketplace. <a href="https://anglingtrust.net/fishing-events/" target="_blank" rel="noopener">Go to Event Marketplace</a></div>
+    <p>We expect your waiver to be processed within 5 working days of sending your application.</p>
     <p class="hint">One waiver covers one venue, with up to 30 dates. The first date must be at least 1 day away.</p>
     <h3>Venue</h3>
     <label for="vn">Fishery name</label><input id="vn" required>
@@ -192,7 +194,8 @@ function applyForm() {
         <button type="button" class="small secondary" id="findgr" style="margin-top:6px">Fill from postcode</button>
         <div class="hint">Approximate: the centre of the postcode.</div></div>
       <div><label for="w3">what3words <span class="hint">(optional)</span></label><input id="w3" placeholder="e.g. filled.count.soap">
-        <a class="btn small secondary" style="margin-top:6px;white-space:nowrap" href="https://what3words.com/" target="_blank" rel="noopener">Find on the what3words map</a></div></div>
+        <button type="button" class="small secondary" id="w3map" style="margin-top:6px;white-space:nowrap">Find on the what3words map</button>
+        <div class="hint" id="w3hint"></div></div></div>
     <div id="gm"></div>
     <h3>Event</h3>
     <label for="en">Event name</label><input id="en" required>
@@ -216,6 +219,13 @@ function applyForm() {
   };
   datesEl.onclick = (ev) => { if (ev.target.classList.contains('rm') && datesEl.children.length > 1) ev.target.closest('.date-row').remove(); };
   document.getElementById('cancel').onclick = () => edpHome();
+  document.getElementById('w3map').onclick = () => {
+    const pc = document.getElementById('vp').value.trim().toUpperCase(), h = document.getElementById('w3hint');
+    window.open('https://what3words.com/', '_blank', 'noopener');
+    if (!pc) { h.textContent = 'Tip: enter the venue postcode first and it will be copied for you to paste into the what3words search.'; return; }
+    navigator.clipboard?.writeText(pc).then(() => { h.textContent = `Postcode ${pc} copied: paste it into the what3words search box.`; },
+      () => { h.textContent = `Search what3words for ${pc}.`; });
+  };
   document.getElementById('findgr').onclick = async () => {
     const gm = document.getElementById('gm'), pc = document.getElementById('vp').value.trim();
     if (!pc) return say(gm, 'Enter the venue postcode first.');
@@ -339,7 +349,17 @@ async function detail(id, backTab) {
   };
   if (open) {
     const ap = document.getElementById('approve');
-    ap.onclick = () => busy(ap, async () => {
+    const first = (a.application_dates ?? []).map((x) => x.date_start).sort()[0];
+    ap.onclick = () => {
+      if (first && first < isoPlus(0) && !ap.dataset.past) {
+        ap.dataset.past = '1'; ap.textContent = 'Approve anyway';
+        const w = document.createElement('div'); w.className = 'msg error';
+        w.textContent = `The first event date (${ukDate(first)}) has already passed. Check the dates with the organiser, or click Approve anyway.`;
+        ap.closest('.actions').before(w); return;
+      }
+      approveNow();
+    };
+    const approveNow = () => busy(ap, async () => {
       const res = await call('approve');
       if (res) queue('issued', `Issued ${res.rlw_number}. The certificate has been emailed.`);
     });

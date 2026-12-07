@@ -25,10 +25,10 @@ button:disabled { opacity:.55; cursor:wait }
 .row { display:flex; gap:10px; flex-wrap:wrap } .row > * { flex:1 1 160px }
 .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px }
 .msg { padding:10px 12px; border-radius:8px; margin:10px 0; font-size:15px }
-.msg.error { background:var(--bad-bg); color:var(--bad) } .msg.ok { background:var(--ok-bg); color:var(--ok) }
+.msg.error { background:var(--bad-bg); color:var(--bad) } .msg.info { background:#e8f0f8; color:var(--navy); border-left:4px solid var(--navy) } .msg.info a { color:var(--navy); font-weight:600 } .msg.ok { background:var(--ok-bg); color:var(--ok) }
 .badge { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; background:#e8ebf0; color:#333; text-transform:uppercase; letter-spacing:.3px }
 .badge.submitted, .badge.query { background:var(--warn-bg); color:var(--warn) }
-.badge.issued { background:var(--ok-bg); color:var(--ok) }
+.badge.issued { background:var(--ok-bg); color:#176b32 }
 .badge.declined, .badge.revoked { background:var(--bad-bg); color:var(--bad) }
 .badge.urgent { background:var(--bad); color:#fff }
 .list-item { display:block; width:100%; text-align:left; background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:0 0 10px; font-weight:400 }
