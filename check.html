@@ -25,8 +25,8 @@
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const ukDate = (iso) => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     const main = document.getElementById('main');
-    const notFound = (n) => `<div class="status Not">Not found</div><div class="card"><p>No valid waiver matches ${n ? '<b>' + esc(n) + '</b>' : 'this link'}.
-      Please scan the QR code on the certificate again. If it still does not work, the person fishing should be treated as needing a rod licence.</p></div>`;
+    const notFound = (n) => `<div class="status Not">Not found</div><div class="card"><p>No waiver matches ${n ? '<b>' + esc(n) + '</b>' : 'this link'}, so the event is not covered by a waiver and normal rod licence rules apply.
+      Please scan the QR code on the certificate again, in case it did not read properly.</p></div>`;
     (async () => {
       const p = new URLSearchParams(location.search);
       const n = (p.get('n') || '').trim().toUpperCase(), t = (p.get('t') || '').trim();
@@ -35,9 +35,9 @@
       const r = data && data[0];
       if (error || !r) { main.innerHTML = notFound(n); return; }
       const cls = r.status.split(' ')[0];
-      const meaning = { Valid: 'This waiver is valid for the dates shown. Registered attendees aged 13 or over may fish without a rod licence at this event.',
-        Revoked: 'This waiver has been cancelled and is no longer valid.',
-        Expired: 'The last date on this waiver has passed. It is no longer valid.' }[r.status] || 'This waiver is not valid.';
+      const meaning = { Valid: 'The event is covered by a rod licence event waiver on the dates shown.',
+        Revoked: 'The waiver has been cancelled (the date is shown below), so the event is not covered.',
+        Expired: 'The last event date has passed, so the event is no longer covered.' }[r.status] || 'The event is not covered by this waiver.';
       const revoked = r.revoked_at ? new Date(r.revoked_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
       main.innerHTML = `<div class="status ${esc(cls)}">${esc(r.status)}</div>
         <div class="card"><p>${meaning}</p><dl class="facts">

@@ -4,7 +4,7 @@ const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { db: { sc
 const main = document.getElementById('main');
 const who = document.getElementById('who');
 const STAFF = ['rado', 'officer', 'national', 'admin'];
-const ROLE_NAMES = { edp: 'Event Delivery Partner', rado: 'RADO', officer: 'Officer', national: 'National approver', admin: 'Admin' };
+const ROLE_NAMES = { edp: 'Event Delivery Partner', rado: 'RADO', officer: 'Angling Development Manager', national: 'National approver', admin: 'Admin' };
 const FISHING = [
   ['Coarse fish', 'Coarse fish only', 'Up to two rods per angler'],
   ['Non-migratory trout', 'Non-migratory trout only', 'One rod per angler'],
@@ -14,8 +14,8 @@ const fishingLabel = (v) => (FISHING.find((f) => f[0] === v) || [v, v])[1];
 const EVENT_TYPES = ['Taster session', 'Coaching course', 'Club session', 'School or youth group session', 'Festival or open day', 'Competition', 'Other'];
 const ORG_TYPES = ['Angling club', 'Coaching business', 'Charity or community group', 'Fishery', 'School or college', 'Other'];
 const DECLARATIONS = [
-  ['owner_told', 'The fishery owner will be told about the rod fishing licence waiver and its conditions before the event.'],
-  ['register_13plus', 'Each angler aged 13 or over without a fishing licence will be registered before fishing, using the minimum Angling Trust data collection requirements.'],
+  ['owner_told', 'The fishery owner or manager has agreed to the event and will be provided with a copy of the rod fishing licence waiver and its conditions.'],
+  ['register_13plus', 'Every participant who fishes, of any age, will be registered before fishing, using the minimum Angling Trust data collection requirements.'],
   ['return_14_days', 'Registrations will be returned to the Angling Trust within 14 days of the last date of each event applied for.'],
   ['risk_assessment', 'A risk assessment is in place for the event and has been approved in advance of the start of the event.'],
   ['safeguarding_lead', 'A named Safeguarding Lead will be present.'],
@@ -192,7 +192,7 @@ function applyForm() {
         <button type="button" class="small secondary" id="findgr" style="margin-top:6px">Fill from postcode</button>
         <div class="hint">Approximate: the centre of the postcode.</div></div>
       <div><label for="w3">what3words <span class="hint">(optional)</span></label><input id="w3" placeholder="e.g. filled.count.soap">
-        <a class="btn small secondary" style="margin-top:6px" href="https://what3words.com/" target="_blank" rel="noopener">Find on the what3words map</a></div></div>
+        <a class="btn small secondary" style="margin-top:6px;white-space:nowrap" href="https://what3words.com/" target="_blank" rel="noopener">Find on the what3words map</a></div></div>
     <div id="gm"></div>
     <h3>Event</h3>
     <label for="en">Event name</label><input id="en" required>
@@ -204,7 +204,7 @@ function applyForm() {
     <p class="hint" style="margin-bottom:0">If you have more than one date, give the numbers for a typical day. We will work out the total.</p>
     <div class="row"><div><label for="a13">Expected anglers aged 13 and over, on a typical day</label><input id="a13" type="number" min="0" inputmode="numeric"></div>
       <div><label for="au">Expected under 13s, on a typical day</label><input id="au" type="number" min="0" inputmode="numeric"></div></div>
-    <h3>Declarations</h3><div class="checks">${DECLARATIONS.map(([k, t]) => `<label><input type="checkbox" data-decl="${k}" required> <span>${t}</span></label>`).join('')}</div>
+    <h3>Declarations <span class="hint">(required: tick all six)</span></h3><div class="checks">${DECLARATIONS.map(([k, t]) => `<label><input type="checkbox" data-decl="${k}" required aria-required="true"> <span>${t}</span></label>`).join('')}</div>
     <div id="m"></div>
     <div class="actions"><button id="go">Review application</button><button type="button" class="secondary" id="cancel">Cancel</button></div>
     </div></form><div id="review"></div>`);
@@ -247,7 +247,7 @@ function review(p) {
   form.hidden = true;
   box.innerHTML = `<div class="card"><h2>Check your application</h2><p>Please check the details before you send them.</p>
     <dl class="facts">
-      <dt>Fishery</dt><dd>${esc(p.venue_name)}<br>${esc(p.venue_address)}, ${esc(p.venue_postcode.toUpperCase())}${p.grid_ref ? `<br>NGR ${esc(p.grid_ref)}` : ''}${p.what3words ? `<br>what3words ${esc(p.what3words)}` : ''}</dd>
+      <dt>Fishery</dt><dd>${esc(p.venue_name)}<br>${esc(p.venue_address)}, ${esc(p.venue_postcode.toUpperCase())}${p.grid_ref ? `<br>NGR ${esc(p.grid_ref)}` : ''}${p.what3words ? `<br><span style="white-space:nowrap">what3words ${esc(p.what3words)}</span>` : ''}</dd>
       <dt>Event</dt><dd>${esc(p.event_name)}${p.event_type ? ` (${esc(p.event_type)})` : ''}</dd>
       <dt>Type of fishing</dt><dd>${esc(fishingLabel(p.fishing_type))}</dd>
       <dt>Event dates</dt><dd>${dl.map(esc).join('<br>')}</dd>
@@ -300,9 +300,9 @@ async function detail(id, backTab) {
     ${a.rlw_number ? `<p class="big-number">${esc(a.rlw_number)}</p>` : ''}
     <dl class="facts">
       <dt>Organisation</dt><dd>${esc(a.organisations?.name)}${a.organisations?.org_type ? ` (${esc(a.organisations.org_type)})` : ''}</dd>
-      <dt>Fishery</dt><dd>${esc(a.venue_name)}<br>${esc(a.venue_address)}, ${esc(a.venue_postcode)}${a.grid_ref ? `<br>NGR ${esc(a.grid_ref)}` : ''}${a.what3words ? `<br>what3words ${esc(a.what3words)}` : ''}</dd>
+      <dt>Fishery</dt><dd>${esc(a.venue_name)}<br>${esc(a.venue_address)}, ${esc(a.venue_postcode)}${a.grid_ref ? `<br>NGR ${esc(a.grid_ref)}` : ''}${a.what3words ? `<br><span style="white-space:nowrap">what3words ${esc(a.what3words)}</span>` : ''}</dd>
       <dt>Region</dt><dd>${esc(ref.regions[a.region_code] || a.region_code)}</dd>
-      <dt>EA Area</dt><dd>${esc(ref.areas[a.ea_area_id] || '')}</dd>
+      <dt>Environment Agency Area</dt><dd>${esc(ref.areas[a.ea_area_id] || '')}</dd>
       <dt>Type of fishing</dt><dd>${esc(fishingLabel(a.fishing_type))}</dd>
       <dt>Event type</dt><dd>${esc(a.event_type || 'Not given')}</dd>
       <dt>Dates</dt><dd>${dateList(a.application_dates).map(esc).join('<br>')}</dd>
@@ -311,7 +311,7 @@ async function detail(id, backTab) {
       ${a.decline_reason ? `<dt>Decline reason</dt><dd>${esc(a.decline_reason)}</dd>` : ''}
       ${a.revoke_reason ? `<dt>Revoke reason</dt><dd>${esc(a.revoke_reason)}</dd>` : ''}
     </dl>
-    <h3>Declarations</h3><ul>${DECLARATIONS.map(([k, t]) => `<li>${d[k] ? '✔' : '✘'} ${esc(t)}</li>`).join('')}</ul>
+    <h3>Declarations</h3><ul style="list-style:none;padding-left:0;margin:0">${DECLARATIONS.map(([k, t]) => `<li style="display:flex;gap:8px;margin:0 0 6px"><span aria-hidden="true">${d[k] ? '✔' : '✘'}</span><span>${d[k] ? '' : '<b>Not confirmed:</b> '}${esc(t)}</span></li>`).join('')}</ul>
     <div id="m"></div>
     ${open ? `<div class="actions"><button id="approve">Approve and issue</button><button class="danger" id="decline">Decline</button></div>` : ''}
     ${a.status === 'issued' ? `<div class="actions"><button class="secondary" id="pdf">Download certificate</button>
