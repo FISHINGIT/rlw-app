@@ -177,7 +177,7 @@ function alertBox(near, text) { const d = document.createElement('div'); d.class
 function dateRow(i) {
   const min = isoPlus(1);
   return `<div class="date-row" data-row="${i}"><div><label for="ds${i}">Start date</label><input type="date" class="ds" id="ds${i}" min="${min}" required></div>
-    <div><label for="de${i}">End date <span class="hint">(if more than one day)</span></label><input type="date" class="de" id="de${i}" min="${min}"></div>
+    <div><label for="de${i}">End date<br><span class="hint">(if more than one day)</span></label><input type="date" class="de" id="de${i}" min="${min}"></div>
     <button type="button" class="small secondary rm" aria-label="Remove this date">Remove</button></div>`;
 }
 
