@@ -368,15 +368,13 @@ async function detail(id, backTab) {
   if (open) {
     const ap = document.getElementById('approve');
     const first = (a.application_dates ?? []).map((x) => x.date_start).sort()[0];
-    ap.onclick = () => {
-      if (first && first < isoPlus(0) && !ap.dataset.past) {
-        ap.dataset.past = '1'; ap.textContent = 'Approve anyway';
-        const w = document.createElement('div'); w.className = 'msg error';
-        w.textContent = `The first event date (${ukDate(first)}) has already passed. Check the dates with the organiser, or click Approve anyway.`;
-        ap.closest('.actions').before(w); return;
-      }
-      approveNow();
-    };
+    if (first && first < isoPlus(0)) {
+      ap.disabled = true; ap.style.cursor = 'not-allowed';
+      const w = document.createElement('div'); w.className = 'msg error';
+      w.textContent = `The first event date (${ukDate(first)}) has already passed, so this application cannot be approved. Decline it with a reason, so the organiser can apply again with new dates.`;
+      ap.closest('.actions').before(w);
+    }
+    ap.onclick = () => approveNow();
     const approveNow = () => busy(ap, async () => {
       const res = await call('approve');
       if (res) queue('issued', `Issued ${res.rlw_number}. The certificate has been emailed.`);
