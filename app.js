@@ -205,7 +205,7 @@ function applyForm() {
     <label>Event dates</label><div id="dates">${dateRow(0)}</div>
     <button type="button" class="small secondary" id="add">Add another event date</button>
     <p class="hint" style="margin-bottom:0">If you have more than one date, give the numbers for a typical day. We will work out the total.</p>
-    <div class="row"><div><label for="a13">Expected anglers aged 13 and over, on a typical day</label><input id="a13" type="number" min="0" inputmode="numeric"></div>
+    <div class="row"><div><label for="a13">Expected 13 and over, on a typical day</label><input id="a13" type="number" min="0" inputmode="numeric"></div>
       <div><label for="au">Expected under 13s, on a typical day</label><input id="au" type="number" min="0" inputmode="numeric"></div></div>
     <h3>Declarations <span class="hint">(required: tick all six)</span></h3><div class="checks">${DECLARATIONS.map(([k, t]) => `<label><input type="checkbox" data-decl="${k}" required aria-required="true"> <span>${t}</span></label>`).join('')}</div>
     <div id="m"></div>
@@ -219,12 +219,21 @@ function applyForm() {
   };
   datesEl.onclick = (ev) => { if (ev.target.classList.contains('rm') && datesEl.children.length > 1) ev.target.closest('.date-row').remove(); };
   document.getElementById('cancel').onclick = () => edpHome();
-  document.getElementById('w3map').onclick = () => {
+  document.getElementById('w3map').onclick = async () => {
     const pc = document.getElementById('vp').value.trim().toUpperCase(), h = document.getElementById('w3hint');
-    window.open('https://what3words.com/', '_blank', 'noopener');
-    if (!pc) { h.textContent = 'Tip: enter the venue postcode first and it will be copied for you to paste into the what3words search.'; return; }
-    navigator.clipboard?.writeText(pc).then(() => { h.textContent = `Postcode ${pc} copied: paste it into the what3words search box.`; },
-      () => { h.textContent = `Search what3words for ${pc}.`; });
+    const w = window.open('', '_blank'); if (w) w.opener = null;
+    const go = (url) => { if (w) w.location.href = url; else window.open(url, '_blank', 'noopener'); };
+    if (!pc) { h.textContent = 'Tip: enter the venue postcode first and the map will open there.'; return go('https://what3words.com/'); }
+    try {
+      const r = await fetch('https://api.postcodes.io/postcodes/' + encodeURIComponent(pc));
+      const j = await r.json();
+      if (!r.ok || !j.result) throw new Error('not found');
+      go(`https://what3words.com/${j.result.latitude},${j.result.longitude}`);
+      h.textContent = `Opened at the centre of ${pc}. Move to the exact spot, then copy the 3 words into the box.`;
+    } catch {
+      go('https://what3words.com/');
+      h.textContent = `We could not find ${pc}, so the map opened at its default. Search for the venue there.`;
+    }
   };
   document.getElementById('findgr').onclick = async () => {
     const gm = document.getElementById('gm'), pc = document.getElementById('vp').value.trim();

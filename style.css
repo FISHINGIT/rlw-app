@@ -41,7 +41,7 @@ dl.facts { display:grid; grid-template-columns:max-content 1fr; gap:6px 24px; ma
 dl.facts dt { color:var(--muted); font-size:14px } dl.facts dd { margin:0 }
 .checks label { font-weight:400; display:flex; gap:10px; align-items:flex-start; margin:8px 0 }
 .checks input { width:22px; height:22px; flex:0 0 22px; margin-top:1px }
-.date-row { display:flex; gap:8px; align-items:flex-end; margin-bottom:8px } .date-row > div { flex:1 }
+.date-row { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-bottom:8px } .date-row > div { flex:1 1 140px; min-width:0 } .date-row .rm { flex:0 0 auto }
 .date-row label { font-weight:400; font-size:13px; margin:0 0 2px }
 .big-number { font-size:26px; font-weight:700; color:var(--ok); letter-spacing:.5px }
 footer { text-align:center; color:var(--muted); font-size:12px; padding:20px }
