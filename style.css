@@ -2,6 +2,9 @@
   --ok:#1b7f3b; --ok-bg:#e6f4ea; --warn:#9a5b00; --warn-bg:#fff4e0; --bad:#b3261e; --bad-bg:#fde8e7; }
 * { box-sizing:border-box }
 body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif; color:var(--ink); background:var(--bg) }
+.brandbar { background:#fff; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 16px; border-bottom:3px solid var(--teal) }
+.brandbar img { height:48px; width:auto; display:block }
+@media (max-width:420px) { .brandbar img { height:38px } }
 header { background:var(--navy); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px }
 header h1 { font-size:17px; margin:0; font-weight:600 }
 header .who { font-size:13px; opacity:.9; text-align:right }
